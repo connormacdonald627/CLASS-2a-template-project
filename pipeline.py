@@ -17,6 +17,7 @@ class AudioPipeline:
         self.num_windows: int = 0
         self.hop_size: int = 256
         self.play_audio: bool = True
+        self.volume: float = 0.25
         self.debug: bool = False
         self.band_limits: dict[str, int | float] = {
             "low_hz": 250,
@@ -217,7 +218,6 @@ class AudioPipeline:
 
     def __play_window_audio(self, step: int, speed: float) -> None:
         """Play the audio corresponding to the current window step."""
-        
         sample_rate: int = self.sample_rate
         stereo_buffer = self.track_data["stereo_buffer"]
         if self.__signal is None or stereo_buffer is None or step <= 0:
@@ -242,6 +242,7 @@ class AudioPipeline:
             self.__pending_audio = self.__pending_audio[-sample_rate:]
 
         channel: pygame.mixer.Channel = pygame.mixer.Channel(0)
+        channel.set_volume(self.volume)
         if channel.get_busy() and channel.get_queue() is not None:
             return
 

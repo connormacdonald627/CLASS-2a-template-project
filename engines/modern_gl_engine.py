@@ -43,12 +43,20 @@ class ModernGLEngine(BaseEngine):
         self._should_close: bool = False
         self.window.key_event_func = self._on_key_event
         self.audio_features: dict[str, float | str] = {}
-        self.lerped_features: dict[str, list[float]] = {}
+        self.lerped_features: dict[str, float] = {}
         self.galaxy: Galaxy = Galaxy()
+        self.input_mode = 0
+        self.band_offset = 0
 
     def _on_key_event(self, key: int, action: int, modifiers: int) -> None:
         if key == self.window.keys.ESCAPE and action == self.window.keys.ACTION_PRESS:
             self._should_close = True
+        if key == self.window.keys.SPACE and action == self.window.keys.ACTION_PRESS:
+            self.input_mode = (self.input_mode + 1) % 2
+        if key == self.window.keys.LEFT and action == self.window.keys.ACTION_PRESS:
+            self.band_offset -= 1
+        if key == self.window.keys.RIGHT and action == self.window.keys.ACTION_PRESS:
+            self.band_offset += 1
 
     def handle_events(self) -> bool:
         return not (self.window.is_closing or self._should_close)
@@ -57,8 +65,8 @@ class ModernGLEngine(BaseEngine):
         shader = Utils.create_standard_shader(self.ctx)
         self.default_texture = Texture(self.ctx, fallback="white")
         shader.set_texture(self.default_texture, "maintex")
-        self.sphere_mesh: Mesh = LoadObj.load_asmesh("assets/models/LowPolySphere.obj", shader)
-        self.sphere_mesh.instance_attributes = [
+        self.star_mesh: Mesh = LoadObj.load_asmesh("assets/models/LowPolySphere.obj", shader)
+        self.star_mesh.instance_attributes = [
             ('instance_model', 16),
             ('instance_color', 3),
         ]
@@ -110,15 +118,17 @@ class ModernGLEngine(BaseEngine):
     def update_particles(self, delta_time: float, audio_features: dict[str, float | str]) -> None:
 
         smoothing: float = 30
-        self.lerped_features["bass"] = Utils.lerp(self.lerped_features.get("bass", 0.0), audio_features.get("bass", 0.0), smoothing * delta_time)
-        self.lerped_features["mid"] = Utils.lerp(self.lerped_features.get("mid", 0.0), audio_features.get("mid", 0.0), smoothing * delta_time)
-        self.lerped_features["treble"] = Utils.lerp(self.lerped_features.get("treble", 0.0), audio_features.get("treble", 0.0), smoothing * delta_time)
+        self.lerped_features["amplitude"] = Utils.lerp(self.lerped_features.get("amplitude", 0.0), float(audio_features.get("amplitude", 0.0)), smoothing * delta_time)
+        self.lerped_features["bass"] = Utils.lerp(self.lerped_features.get("bass", 0.0), float(audio_features.get("bass", 0.0)), smoothing * delta_time)
+        self.lerped_features["mid"] = Utils.lerp(self.lerped_features.get("mid", 0.0), float(audio_features.get("mid", 0.0)), smoothing * delta_time)
+        self.lerped_features["treble"] = Utils.lerp(self.lerped_features.get("treble", 0.0), float(audio_features.get("treble", 0.0)), smoothing * delta_time)
         
         bass: float = self.lerped_features["bass"]
         mid: float = self.lerped_features["mid"]
         treble: float = self.lerped_features["treble"]
+        amplitude: float = self.lerped_features["amplitude"]
 
-        base_galaxy_colour: Vector3 = Vector3(0.0, 0.0, 0.0)
+        base_galaxy_colour: Vector3 = Vector3(0.1, 0.0, 0.2)
 
         bass_colour: Vector3 = Vector3(0.0, 1.0, 1.0) * bass
         bass_colour = Vector3.lerp(base_galaxy_colour, bass_colour, Vector3(bass))
@@ -134,26 +144,27 @@ class ModernGLEngine(BaseEngine):
             angle: float = math.atan2(particle.position.x, particle.position.z)
             
             radial_factor: float = radius / self.galaxy.radius
-            fixed_particle: bool = i % 2 < int(radial_factor * 4)
+            fixed_particle: bool = i % 32 < int(radial_factor * 64)
+            
             if not fixed_particle:
                 angle += angular_speed * (len(self.galaxy_particles) / (i + 1))
             else:
                 angle += angular_speed
 
-            particle.position.x = math.sin(angle) * radius
-            particle.position.z = math.cos(angle) * radius
+            input_factor: float = 1.0 * int(self.input_mode == 1)
+            particle.position.x = math.sin(angle) * radius * ((amplitude * input_factor) + 1)
+            particle.position.z = math.cos(angle) * radius * ((amplitude * input_factor) + 1)
+            particle.position.y = (amplitude * (1.0 - input_factor)) * (radius/2.0) * math.sin(i)
 
-            previous_arm: bool = (i - 1) % self.galaxy.arms == 0
-            current_arm: bool = i % self.galaxy.arms == 0
-            next_arm: bool = (i + 1) % self.galaxy.arms == 0
+            previous_arm: bool = (i - 1 + self.band_offset) % self.galaxy.arms == 0
+            current_arm: bool = (i + self.band_offset) % self.galaxy.arms == 0
+            next_arm: bool = (i + 1 + self.band_offset) % self.galaxy.arms == 0
 
             particle.colour = bass_colour * int(previous_arm) + mid_colour * int(current_arm) + treble_colour * int(next_arm)
 
             # Center blend
-            distance: float = 1.0 / (Vector3.dot(particle.position, particle.position) / self.galaxy.radius)
-            particle.colour.x = Utils.lerp(particle.colour.x, 1.0, distance)
-            particle.colour.y = Utils.lerp(particle.colour.y, 1.0, distance)
-            particle.colour.z = Utils.lerp(particle.colour.z, 1.0, distance)
+            distance: float = 1.0 / ((Vector3.dot(particle.position, particle.position) / self.galaxy.radius) + 0.001)
+            particle.colour = Vector3.lerp(particle.colour, Vector3(1.0, 1.0, 1.0), Vector3(distance))
 
 
     def render_particles(
@@ -175,9 +186,9 @@ class ModernGLEngine(BaseEngine):
                 particle.colour.z,
             )
 
-        self.sphere_mesh.update_instance_data(self.instance_data)
+        self.star_mesh.update_instance_data(self.instance_data)
 
-        self.sphere_mesh.draw_instanced(
+        self.star_mesh.draw_instanced(
             view_matrix,
             projection_matrix,
             len(self.galaxy_particles)
