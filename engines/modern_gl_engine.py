@@ -128,7 +128,7 @@ class ModernGLEngine(BaseEngine):
         treble: float = self.lerped_features["treble"]
         amplitude: float = self.lerped_features["amplitude"]
 
-        base_galaxy_colour: Vector3 = Vector3(0.1, 0.0, 0.2)
+        base_galaxy_colour: Vector3 = Vector3(0.05, 0.0, 0.1)
 
         bass_colour: Vector3 = Vector3(0.0, 1.0, 1.0) * bass
         bass_colour = Vector3.lerp(base_galaxy_colour, bass_colour, Vector3(bass))
