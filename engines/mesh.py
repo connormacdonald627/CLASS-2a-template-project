@@ -49,6 +49,10 @@ class Mesh:
             raise ValueError("Attribute names must be unique")
 
 
+    def __release_buffer(self, buffer: moderngl.Buffer | None) -> None:
+        if buffer is not None:
+            buffer.release()
+
     def __format_attributes(self, attributes: list[tuple[str, int]]) -> tuple[str, tuple[str, ...]]:
         if self.shader is None:
             return '', ()
@@ -62,12 +66,39 @@ class Mesh:
         return attribute_format, names
 
     def __setup_buffers(self) -> None:
+        # Creates VBO, IBO and instance buffers and uploads the data to the GPU
         if self.shader is None or not self.__vertex_data:
             return
-        self.__setup_vertex_attributes()
-        self.__setup_instance_attributes()
+        
+        self.__ibo = self.__release_buffer(self.__ibo) if self.__ibo is not None else self.__ibo
+        self.__vbo = self.__release_buffer(self.__vbo) if self.__vbo is not None else self.__vbo
+        self.__instance_buffer = (self.__release_buffer(self.__instance_buffer) if
+                                  self.__instance_buffer is not None else self.__instance_buffer)
+        
+        ctx = self.shader.ctx
+        vertex_data = [value for vertex in self.__vertex_data for value in vertex]
+        data = struct.pack(f'{len(vertex_data)}f', *vertex_data)
+        if self.__vbo is None:
+            self.__vbo = ctx.buffer(data)
+            self.__vbo.write(data)
+        if self.__indicies is not None and self.__ibo is None:
+            self.__ibo = ctx.buffer(struct.pack(f'{len(self.__indicies)}I', *self.__indicies))
+            self.__ibo.write(struct.pack(f'{len(self.__indicies)}I', *self.__indicies))
+        
+        if self.__instance_data is not None:
+            instance_data = [value for instance in self.__instance_data for value in instance]
+            instance_data = struct.pack(f'{len(instance_data)}f', *instance_data)
+            self.__instance_buffer = ctx.buffer(instance_data)
+
+    def __setup_vao(self) -> None:
+        # Creates the VAO and sets up the vertex/instance attributes for the shader program
+        if self.shader is None or self.__vertex_data is None:
+            return
+        
+        self.__setup_buffers()
         if self.__vbo is None:
             return
+        
         vertex_format, names = self.__format_attributes(self.attributes)
         content = [(self.__vbo, vertex_format, *names)]
         if self.__instance_buffer is not None:
@@ -76,43 +107,13 @@ class Mesh:
                 content.append((self.__instance_buffer, f'{instance_format}/i', *instance_names))
         self.__vao = self.shader.ctx.vertex_array(self.shader.program, content, index_buffer=self.__ibo)
         
-    def __setup_vertex_attributes(self) -> None:
-        if self.shader is None or not self.__vertex_data:
-            return
-        self.__validate_attributes(self.attributes)
-            
-        ctx = self.shader.ctx
-        vertex_data = [value for vertex in self.__vertex_data for value in vertex]
-        data = struct.pack(f'{len(vertex_data)}f', *vertex_data)
-        if self.__vbo is None:
-            self.__vbo = ctx.buffer(data)
-        else:
-            self.__vbo.write(data)
-        if self.__indicies is not None and self.__ibo is None:
-            self.__ibo = ctx.buffer(struct.pack(f'{len(self.__indicies)}I', *self.__indicies))
-            
-    def __setup_instance_attributes(self) -> None:
-        if self.shader is None or self.__instance_data is None or len(self.__instance_data) == 0:
-            return
-        self.__validate_attributes(self.instance_attributes)
-        ctx = self.shader.ctx
-        instance_data = [value for instance in self.__instance_data for value in instance]
-        data = struct.pack(f'{len(instance_data)}f', *instance_data)
-        if self.__instance_buffer is None:
-            self.__instance_buffer = ctx.buffer(data)
-            if self.__vao is not None:
-                self.__vao.release()
-                self.__vao = None
-        else:
-            self.__instance_buffer.write(data)
-        
     def update_vertex_data(self, vertex_data: np.ndarray) -> None:
         self.__vertex_data = vertex_data
-        self.__setup_vertex_attributes()
+        self.__setup_vao()
         
     def update_instance_data(self, instance_data: np.ndarray) -> None:
         self.__instance_data = instance_data
-        self.__setup_instance_attributes()
+        self.__setup_vao()
 
     def draw(self, view: list[list[float]], projection: list[list[float]]) -> None:
         if self.shader is None:
