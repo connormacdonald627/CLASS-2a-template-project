@@ -35,20 +35,6 @@ class Mesh:
         self.shader: Shader | None = shader
         self.transform: Transform = Transform()
 
-    def __validate_attributes(self, attributes: list[tuple[str, int]] | None = None) -> None:
-        if not attributes:
-            raise ValueError("Attributes must be provided")
-        for name, size in attributes:
-            if not name:
-                raise ValueError("Attribute name must be provided")
-            if size not in (1, 2, 3, 4, 16):
-                raise ValueError("Attribute size must be between 1 and 4, or 16")
-            
-        attribute_names = [name for name, _ in attributes]
-        if len(attribute_names) != len(set(attribute_names)):
-            raise ValueError("Attribute names must be unique")
-
-
     def __release_buffer(self, buffer: moderngl.Buffer | None) -> None:
         if buffer is not None:
             buffer.release()
@@ -153,10 +139,8 @@ class Mesh:
         if self.shader is None:
             return
         from engines.utils import Utils
-        
         # Flatten the MVP matrix for writing to the shader uniform to a 16 length 1D array
         # And transpose the matrix to match the column-major order expected by OpenGL
-
         self.shader.program['model'] = Utils.flatten_matrix(Utils.create_model_matrix(self.transform.position, self.transform.rotation, self.transform.scale))
         self.shader.program['view'] = Utils.flatten_matrix(view)
         self.shader.program['projection'] = Utils.flatten_matrix(projection)
