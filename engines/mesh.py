@@ -39,18 +39,6 @@ class Mesh:
         if buffer is not None:
             buffer.release()
 
-    def __format_attributes(self, attributes: list[tuple[str, int]]) -> tuple[str, tuple[str, ...]]:
-        if self.shader is None:
-            return '', ()
-        program = self.shader.program
-        # Skip attributes that are not in the shader program
-        attribute_format = ' '.join(
-            f'{size}f' if name in program else f'{size * 4}x'
-            for name, size in attributes
-        )
-        names = tuple(name for name, _ in attributes if name in program)
-        return attribute_format, names
-
     def __setup_buffers(self) -> None:
         # Creates VBO, IBO and instance buffers and uploads the data to the GPU
         if self.shader is None or not self.__vertex_data:
@@ -76,14 +64,25 @@ class Mesh:
         if self.__instance_data is not None:
             self.__instance_data = np.asarray(self.__instance_data, dtype='f4').flatten()
             self.__instance_buffer = ctx.buffer(self.__instance_data.tobytes())
+            
+        self.__setup_vao()
+        
+        
+    def __format_attributes(self, attributes: list[tuple[str, int]]) -> tuple[str, tuple[str, ...]]:
+        if self.shader is None:
+            return '', ()
+        program = self.shader.program
+        # Skip attributes that are not in the shader program
+        attribute_format = ' '.join(
+            f'{size}f' if name in program else f'{size * 4}x'
+            for name, size in attributes
+        )
+        names = tuple(name for name, _ in attributes if name in program)
+        return attribute_format, names
 
     def __setup_vao(self) -> None: 
         # Creates the VAO and sets up the vertex/instance attributes for the shader program
-        if self.shader is None or self.__vertex_data is None:
-            return
-        
-        self.__setup_buffers()
-        if self.__vbo is None or self.__ibo is None:
+        if self.shader is None or self.__vertex_data is None or self.__vbo is None or self.__ibo is None:
             return
         
         vertex_format, names = self.__format_attributes(self.attributes)
