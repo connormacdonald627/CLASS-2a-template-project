@@ -13,7 +13,7 @@ from engines.utils import Utils
 from engines.vector import Vector3, Vector2
 from engines.texture import Texture
 from engines.load_obj import LoadObj
-
+from moderngl_window.text.bitmapped import TextWriter2D
 
 class Galaxy:
     def __init__(self) -> None:
@@ -209,13 +209,18 @@ class ModernGLEngine(BaseEngine):
             Vector3(0.0, 75.0, 100.0),
             Rotation.from_euler("xyz", [-50.0, 0.0, 0.0], degrees=True)
         )
-
+        
+        _, window_height = self.window.size
         projection_matrix: list[list[float]] = Utils.get_projection_matrix(
             math.radians(90),
             self.width / self.height,
         )
 
         self.render_particles(view_matrix, projection_matrix)
+        self.text_writer = TextWriter2D()
+        self.text_writer.text = "Press Space to change galaxy mode. Use Left/Right arrows to change band offset."
+        self.text_writer.draw((20, 20), size=window_height * 0.025)
+    
         self.window.swap_buffers()
 
     def teardown(self) -> None:

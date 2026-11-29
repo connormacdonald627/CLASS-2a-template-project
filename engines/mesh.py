@@ -97,11 +97,11 @@ class Mesh:
         
     def update_vertex_data(self, vertex_data: np.ndarray) -> None:
         self.__vertex_data = vertex_data
-        self.__setup_vao()
+        self.__setup_buffers()
         
     def update_instance_data(self, instance_data: np.ndarray) -> None:
-        self.__instance_data = instance_data 
-        self.__setup_vao()
+        self.__instance_data = instance_data  
+        self.__setup_buffers()
 
     def draw(self, view: list[list[float]], projection: list[list[float]]) -> None:
         if self.shader is None:
