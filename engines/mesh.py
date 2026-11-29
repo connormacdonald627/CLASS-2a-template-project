@@ -35,9 +35,10 @@ class Mesh:
         self.shader: Shader | None = shader
         self.transform: Transform = Transform()
 
-    def __release_buffer(self, buffer: moderngl.Buffer | None) -> None:
+    def __release_buffer(self, buffer: moderngl.Buffer | moderngl.VertexArray | None) -> None:
         if buffer is not None:
             buffer.release()
+        return None
 
     def __setup_buffers(self) -> None:
         # Creates VBO, IBO and instance buffers and uploads the data to the GPU
@@ -84,6 +85,8 @@ class Mesh:
         # Creates the VAO and sets up the vertex/instance attributes for the shader program
         if self.shader is None or self.__vertex_data is None or self.__vbo is None or self.__ibo is None:
             return
+        
+        self.__vao = self.__release_buffer(self.__vao) if self.__vao is not None else self.__vao
         
         vertex_format, names = self.__format_attributes(self.attributes)
         instance_format, instance_names = self.__format_attributes(self.instance_attributes)
@@ -147,17 +150,9 @@ class Mesh:
         
     def __del__(self) -> None:
         try:
-            if self.__vao is not None:
-                self.__vao.release()
-                self.__vao = None
-            if self.__vbo is not None:
-                self.__vbo.release()
-                self.__vbo = None
-            if self.__instance_buffer is not None:
-                self.__instance_buffer.release()
-                self.__instance_buffer = None
-            if self.__ibo is not None:
-                self.__ibo.release()
-                self.__ibo = None
+            self.vbo = self.__release_buffer(self.__vbo)
+            self.ibo = self.__release_buffer(self.__ibo)
+            self.vao = self.__release_buffer(self.__vao)
+            self.instance_buffer = self.__release_buffer(self.__instance_buffer)
         except Exception:
             pass
