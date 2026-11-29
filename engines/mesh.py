@@ -80,31 +80,34 @@ class Mesh:
         data = struct.pack(f'{len(vertex_data)}f', *vertex_data)
         if self.__vbo is None:
             self.__vbo = ctx.buffer(data)
-            self.__vbo.write(data)
+            self.__vbo.write(self.__vbo.read())
         if self.__indicies is not None and self.__ibo is None:
             self.__ibo = ctx.buffer(struct.pack(f'{len(self.__indicies)}I', *self.__indicies))
-            self.__ibo.write(struct.pack(f'{len(self.__indicies)}I', *self.__indicies))
+            self.__ibo.write(self.__ibo.read())
         
+        # Flatten instance data to a 1D array of floats for the instance buffer aligned by 4 bytes per value
+        # as per what moderngl expects for buffer data
         if self.__instance_data is not None:
-            instance_data = [value for instance in self.__instance_data for value in instance]
-            instance_data = struct.pack(f'{len(instance_data)}f', *instance_data)
-            self.__instance_buffer = ctx.buffer(instance_data)
+            self.__instance_data = np.asarray(self.__instance_data, dtype='f4').flatten()
+            self.__instance_buffer = ctx.buffer(self.__instance_data.tobytes())
 
-    def __setup_vao(self) -> None:
+    def __setup_vao(self) -> None: 
         # Creates the VAO and sets up the vertex/instance attributes for the shader program
         if self.shader is None or self.__vertex_data is None:
             return
         
         self.__setup_buffers()
-        if self.__vbo is None:
+        if self.__vbo is None or self.__ibo is None:
             return
         
         vertex_format, names = self.__format_attributes(self.attributes)
-        content = [(self.__vbo, vertex_format, *names)]
-        if self.__instance_buffer is not None:
-            instance_format, instance_names = self.__format_attributes(self.instance_attributes)
-            if instance_names:
-                content.append((self.__instance_buffer, f'{instance_format}/i', *instance_names))
+        instance_format, instance_names = self.__format_attributes(self.instance_attributes)
+
+        # Construct the content list for the VAO to connect the VBO and instance buffer to the shader program attributes
+        content: list[tuple] = [(self.__vbo, vertex_format, *names)]
+        if self.__instance_buffer is not None and instance_format:
+            content.append((self.__instance_buffer, f'{instance_format}/i', *instance_names))
+            
         self.__vao = self.shader.ctx.vertex_array(self.shader.program, content, index_buffer=self.__ibo)
         
     def update_vertex_data(self, vertex_data: np.ndarray) -> None:
@@ -112,7 +115,7 @@ class Mesh:
         self.__setup_vao()
         
     def update_instance_data(self, instance_data: np.ndarray) -> None:
-        self.__instance_data = instance_data
+        self.__instance_data = instance_data 
         self.__setup_vao()
 
     def draw(self, view: list[list[float]], projection: list[list[float]]) -> None:
