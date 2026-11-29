@@ -45,6 +45,7 @@ class ModernGLEngine(BaseEngine):
         self.audio_features: dict[str, float | str] = {}
         self.lerped_features: dict[str, float] = {}
         self.galaxy: Galaxy = Galaxy()
+        self.text_writer = TextWriter2D()
         self.input_mode = 0
         self.band_offset = 0
 
@@ -196,10 +197,10 @@ class ModernGLEngine(BaseEngine):
 
     def update(self, audio_features: dict[str, float | str]) -> None:
         delta_time: float = self.delta_time
-
+        fps: int = int(1.0 / delta_time) if delta_time > 0 else 0
         self.update_particles(delta_time, audio_features)
-        
-        print(f"FPS: {1.0 / delta_time if delta_time > 0 else 0.0}")
+
+        self.text_writer.text = f"Press Space to change galaxy mode. Use Left/Right arrows to change band offset. | FPS: {fps}"
 
     def render(self) -> None:
         self.ctx.enable(moderngl.DEPTH_TEST)
@@ -217,8 +218,7 @@ class ModernGLEngine(BaseEngine):
         )
 
         self.render_particles(view_matrix, projection_matrix)
-        self.text_writer = TextWriter2D()
-        self.text_writer.text = "Press Space to change galaxy mode. Use Left/Right arrows to change band offset."
+        
         self.text_writer.draw((20, 20), size=window_height * 0.025)
     
         self.window.swap_buffers()
