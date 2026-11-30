@@ -237,9 +237,7 @@ class ModernGLEngine(BaseEngine):
         )
 
         self.render_particles(view_matrix, projection_matrix)
-        
         self.text_writer.draw((20, 20), size=window_height * 0.025)
-    
         self.window.swap_buffers()
 
     def teardown(self) -> None:
