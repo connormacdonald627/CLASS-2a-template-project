@@ -16,9 +16,10 @@ class AudioPipeline:
         self.position: int = 0
         self.num_windows: int = 0
         self.hop_size: int = 256
-        self.play_audio: bool = True
+        self.play_audio: bool = False
         self.volume: float = 0.25
         self.debug: bool = False
+        self.random_start: bool = True
         self.band_limits: dict[str, int | float] = {
             "low_hz": 250,
             "high_hz": 2500,
@@ -54,7 +55,10 @@ class AudioPipeline:
         if self.__signal is None or len(self.__signal) == 0:
             raise ValueError(f"Failed to load audio file: {self.file_path}")
 
-        self.position = 0
+        if self.random_start:
+            self.position = numpy.random.randint(0, max(1, len(self.__signal) - self.window_size))
+        else:
+            self.position = 0
         self.__previous_magnitudes = None
         self.__time_since_advance = 0.0
         self.__pending_audio = None

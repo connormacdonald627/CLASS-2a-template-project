@@ -3,7 +3,7 @@
 in mat4 instance_model;
 in vec3 in_position;
 in vec3 in_colour;
-in vec3 instance_color;
+in vec3 instance_colour;
 in vec2 in_uv;
 in vec3 in_normal;
 
@@ -26,7 +26,7 @@ void main() {
     mat4 current_model = is_instance ? instance_model : model;
     gl_Position = vec4(in_position, 1.0) * current_model * view * projection;
 
-    vertex_colour = is_instance ? instance_color.rgb : in_colour;
+    vertex_colour = is_instance ? instance_colour.rgb : in_colour;
     frag_colour = colour;
     normal = in_normal;
     mat3 normal_matrix = transpose(inverse(mat3(current_model)));

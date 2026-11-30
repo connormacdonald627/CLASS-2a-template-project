@@ -23,7 +23,7 @@ class Galaxy:
         self.distribution: Vector2 = Vector2(0.15, 0.3)
         self.speed: float = .25
     class GalaxyParticle:
-        def __init__(self, position: Vector3, velocity: Vector3, scale: float = 1.0, colour: Vector3 = Vector3(1.0, 1.0, 1.0)) -> None:
+        def __init__(self, position: Vector3 = Vector3(0, 0, 0), velocity: Vector3 = Vector3(0, 0, 0), scale: float = 1.0, colour: Vector3 = Vector3(1.0, 1.0, 1.0)) -> None:
             self.position = position
             self.velocity = velocity
             self.scale = scale
@@ -69,7 +69,7 @@ class ModernGLEngine(BaseEngine):
         self.star_mesh: Mesh = LoadObj.load_asmesh("assets/models/LowPolySphere.obj", shader)
         self.star_mesh.instance_attributes = [
             ('instance_model', 16),
-            ('instance_color', 3),
+            ('instance_colour', 3),
         ]
         self.galaxy_particles: list[Galaxy.GalaxyParticle] = self.create_particles()
         self.instance_data = np.zeros((len(self.galaxy_particles), 19), dtype=np.float32)
@@ -84,7 +84,7 @@ class ModernGLEngine(BaseEngine):
 
     def create_particles(self, particle_count: int = 500) -> list[Galaxy.GalaxyParticle]:
         particles: list[Galaxy.GalaxyParticle] = [
-            Galaxy.GalaxyParticle(Vector3(0, 0, 0), Vector3(0, 0, 0), 0)
+            Galaxy.GalaxyParticle()
             for _ in range(particle_count)
         ]
         self.galaxy_particles = particles
@@ -110,19 +110,20 @@ class ModernGLEngine(BaseEngine):
 
         return particles
 
-    def weighted_average(self, values: list[float], weights: list[float]) -> float:
-        total_weight: float = sum(weights)
-        if total_weight == 0:
-            return 0.0
-        return sum(value * weight for value, weight in zip(values, weights)) / total_weight
-
     def update_particles(self, delta_time: float, audio_features: dict[str, float | str]) -> None:
 
         smoothing: float = 30
-        self.lerped_features["amplitude"] = Utils.lerp(self.lerped_features.get("amplitude", 0.0), float(audio_features.get("amplitude", 0.0)), smoothing * delta_time)
-        self.lerped_features["bass"] = Utils.lerp(self.lerped_features.get("bass", 0.0), float(audio_features.get("bass", 0.0)), smoothing * delta_time)
-        self.lerped_features["mid"] = Utils.lerp(self.lerped_features.get("mid", 0.0), float(audio_features.get("mid", 0.0)), smoothing * delta_time)
-        self.lerped_features["treble"] = Utils.lerp(self.lerped_features.get("treble", 0.0), float(audio_features.get("treble", 0.0)), smoothing * delta_time)
+        self.lerped_features["amplitude"] = (Utils.lerp(self.lerped_features.get("amplitude", 0.0), 
+                                                        float(audio_features.get("amplitude", 0.0)), smoothing * delta_time))
+        
+        self.lerped_features["bass"] = (Utils.lerp(self.lerped_features.get("bass", 0.0), 
+                                                   float(audio_features.get("bass", 0.0)), smoothing * delta_time))
+        
+        self.lerped_features["mid"] = (Utils.lerp(self.lerped_features.get("mid", 0.0), 
+                                                  float(audio_features.get("mid", 0.0)), smoothing * delta_time))
+        
+        self.lerped_features["treble"] = (Utils.lerp(self.lerped_features.get("treble", 0.0), 
+                                                     float(audio_features.get("treble", 0.0)), smoothing * delta_time))
         
         bass: float = self.lerped_features["bass"]
         mid: float = self.lerped_features["mid"]

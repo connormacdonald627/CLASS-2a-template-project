@@ -19,7 +19,7 @@ ENGINE: type[BaseEngine] = ModernGLEngine
 AUDIO_FILE: str = "./audio/dnb.mp3"
 WINDOW_WIDTH: int = 1280
 WINDOW_HEIGHT: int = 720
-WINDOW_TITLE: str = "CLASS-2a Project"
+WINDOW_TITLE: str = "Galaxy Interactive Audio Visualisation"
 TARGET_FPS: int = 0
 
 
