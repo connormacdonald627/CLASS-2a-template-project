@@ -10,6 +10,14 @@ uv run python main.py
 ```
 
 **Project structure**:
+- audio/
+  - dnb.mp3: audio track used in visualisation [YouTube](https://www.youtube.com/watch?v=p5JM5r2J8r0)
+- assets/
+  - shaders/
+    - standard_frag.glsl: fragment shader
+    - standard_vert.glsl: vertex shader
+  - models/
+    - LowPolySphere.obj: Sphere OBJ model
 - engines/
   - base_engine.py: base engine class
   - load_obj.py: obj model loader
