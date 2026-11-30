@@ -31,7 +31,7 @@ class Galaxy:
             self.position = position
             self.scale = scale
             self.colour: Vector3 = colour
-            self.radius: float = radius
+            self.distance: float = radius
             self.angle: float = angle
 
 
@@ -80,10 +80,9 @@ class ModernGLEngine(BaseEngine):
         self.instance_data = np.zeros((len(self.galaxy_particles), 19), dtype=np.float32)
         self.instance_data[:, 15] = 1.0
 
-
-    def get_galaxy_angle(self, i: int, radius: float) -> float:
+    def get_galaxy_angle(self, i: int, distance: float) -> float:
         arm: int = i % self.galaxy.arms
-        angle: float = (radius / self.galaxy.radius) * 4.0 * math.pi
+        angle: float = (distance / self.galaxy.radius) * 4.0 * math.pi
         angle += random.gauss(0, self.galaxy.distribution.x)
         return angle + arm * 2.0 * math.pi / self.galaxy.arms
 
@@ -96,19 +95,19 @@ class ModernGLEngine(BaseEngine):
         self.galaxy_particles = particles
 
         for i in range(particle_count):
-            radius: float = (i / len(particles)) * self.galaxy.radius
-            angle: float = self.get_galaxy_angle(i, radius)
+            distance: float = (i / len(particles)) * self.galaxy.radius
+            angle: float = self.get_galaxy_angle(i, distance)
             position: Vector3 = Vector3(
-                math.sin(angle) * radius,
+                math.sin(angle) * distance,
                 0.0,
-                math.cos(angle) * radius
+                math.cos(angle) * distance
             )
 
             particles[i] = Galaxy.GalaxyParticle(
                 position,
                 0.005 * self.galaxy.radius,
                 Vector3(1.0, 1.0, 1.0),
-                radius,
+                distance,
                 angle
             )
 
@@ -155,8 +154,8 @@ class ModernGLEngine(BaseEngine):
         angular_speed: float = self.galaxy.speed * delta_time
 
         for i, particle in enumerate(self.galaxy_particles):
-            radius: float = particle.radius
-            radial_factor: float = radius / self.galaxy.radius
+            distance: float = particle.distance
+            radial_factor: float = distance / self.galaxy.radius
             fixed_particle: bool = i % 32 < int(radial_factor * 64)
 
             if not fixed_particle:
@@ -166,9 +165,9 @@ class ModernGLEngine(BaseEngine):
 
             input_factor: float = int(self.input_mode == 1)
             
-            particle.position.x = math.sin(particle.angle) * radius * (1 + amplitude * input_factor)
-            particle.position.z = math.cos(particle.angle) * radius * (1 + amplitude * input_factor)
-            particle.position.y = amplitude * (1 - input_factor) * (radius / 2.0) * math.sin(i)
+            particle.position.x = math.sin(particle.angle) * distance * (1 + amplitude * input_factor)
+            particle.position.z = math.cos(particle.angle) * distance * (1 + amplitude * input_factor)
+            particle.position.y = amplitude * (1 - input_factor) * (distance / 2.0) * math.sin(i)
 
             previous_arm: bool = (i - 1 + self.band_offset) % self.galaxy.arms == 0
             current_arm: bool = (i + self.band_offset) % self.galaxy.arms == 0

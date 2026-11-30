@@ -16,7 +16,7 @@ class AudioPipeline:
         self.position: int = 0
         self.num_windows: int = 0
         self.hop_size: int = 256
-        self.play_audio: bool = True
+        self.play_audio: bool = False
         self.volume: float = 0.25
         self.debug: bool = False
         self.random_start: bool = True
