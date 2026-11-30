@@ -19,7 +19,7 @@ class AudioPipeline:
         self.play_audio: bool = False
         self.volume: float = 0.25
         self.debug: bool = False
-        self.random_start: bool = True
+        self.random_start: bool = False
         self.band_limits: dict[str, int | float] = {
             "low_hz": 250,
             "high_hz": 2500,
