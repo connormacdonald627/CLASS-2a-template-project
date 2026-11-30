@@ -159,7 +159,7 @@ class ModernGLEngine(BaseEngine):
             fixed_particle: bool = i % 32 < int(radial_factor * 64)
 
             if not fixed_particle:
-                particle.angle += angular_speed * (len(self.galaxy_particles) / (i + 1))
+                particle.angle += angular_speed * (1/radial_factor if radial_factor > 0 else 1.0)
             else:
                 particle.angle += angular_speed
 
@@ -180,13 +180,11 @@ class ModernGLEngine(BaseEngine):
             )
 
             # Center blend
-            distance: float = 1.0 / (
-                Vector3.dot(particle.position, particle.position) / self.galaxy.radius + 0.001
-            )
+            center_blend: float = math.sqrt(radial_factor)
             particle.colour = Vector3.lerp(
-                particle.colour,
                 Vector3(1.0, 1.0, 1.0),
-                Vector3(distance)
+                particle.colour,
+                Vector3(center_blend)
             )
 
     def render_particles(
