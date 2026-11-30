@@ -23,11 +23,16 @@ class Galaxy:
         self.distribution: Vector2 = Vector2(0.15, 0.3)
         self.speed: float = .25
     class GalaxyParticle:
-        def __init__(self, position: Vector3 = Vector3(0, 0, 0), velocity: Vector3 = Vector3(0, 0, 0), scale: float = 1.0, colour: Vector3 = Vector3(1.0, 1.0, 1.0)) -> None:
+        def __init__(self, position: Vector3 = Vector3(0, 0, 0), 
+                     scale: float = 1.0, 
+                     colour: Vector3 = Vector3(1.0, 1.0, 1.0), 
+                     radius: float = 0.0, 
+                     angle: float = 0.0) -> None:
             self.position = position
-            self.velocity = velocity
             self.scale = scale
             self.colour: Vector3 = colour
+            self.radius: float = radius
+            self.angle: float = angle
 
 
 class ModernGLEngine(BaseEngine):
@@ -75,12 +80,13 @@ class ModernGLEngine(BaseEngine):
         self.instance_data = np.zeros((len(self.galaxy_particles), 19), dtype=np.float32)
         self.instance_data[:, 15] = 1.0
 
-    def get_galaxy_angle(self, i) -> float:
-        radius: float = (i / len(self.galaxy_particles)) * self.galaxy.radius
-        arm: float = i % self.galaxy.arms
+
+    def get_galaxy_angle(self, i: int, radius: float) -> float:
+        arm: int = i % self.galaxy.arms
         angle: float = (radius / self.galaxy.radius) * 4.0 * math.pi
-        angle += random.gauss(0, self.galaxy.distribution.x) + random.gauss(0, self.galaxy.distribution.y)
+        angle += random.gauss(0, self.galaxy.distribution.x)
         return angle + arm * 2.0 * math.pi / self.galaxy.arms
+
 
     def create_particles(self, particle_count: int = 500) -> list[Galaxy.GalaxyParticle]:
         particles: list[Galaxy.GalaxyParticle] = [
@@ -90,84 +96,99 @@ class ModernGLEngine(BaseEngine):
         self.galaxy_particles = particles
 
         for i in range(particle_count):
-            angle: float = self.get_galaxy_angle(i)
-            radius: float = (i / len(self.galaxy_particles)) * self.galaxy.radius
-
-            x: float = math.sin(angle) * radius
-            y: float = random.gauss(
-                0,
-                (self.galaxy.distribution.x + self.galaxy.distribution.y) / 2.0
-            ) * 0.01 * self.galaxy.radius
-            z: float = math.cos(angle) * radius
-
-            position: Vector3 = Vector3(x, y, z)
+            radius: float = (i / len(particles)) * self.galaxy.radius
+            angle: float = self.get_galaxy_angle(i, radius)
+            position: Vector3 = Vector3(
+                math.sin(angle) * radius,
+                0.0,
+                math.cos(angle) * radius
+            )
 
             particles[i] = Galaxy.GalaxyParticle(
                 position,
-                Vector3(0.0),
-                0.005 * self.galaxy.radius
+                0.005 * self.galaxy.radius,
+                Vector3(1.0, 1.0, 1.0),
+                radius,
+                angle
             )
 
         return particles
 
-    def update_particles(self, delta_time: float, audio_features: dict[str, float | str]) -> None:
 
+    def update_particles(self, delta_time: float, audio_features: dict[str, float | str]) -> None:
         smoothing: float = 30
-        self.lerped_features["amplitude"] = (Utils.lerp(self.lerped_features.get("amplitude", 0.0), 
-                                                        float(audio_features.get("amplitude", 0.0)), smoothing * delta_time))
-        
-        self.lerped_features["bass"] = (Utils.lerp(self.lerped_features.get("bass", 0.0), 
-                                                   float(audio_features.get("bass", 0.0)), smoothing * delta_time))
-        
-        self.lerped_features["mid"] = (Utils.lerp(self.lerped_features.get("mid", 0.0), 
-                                                  float(audio_features.get("mid", 0.0)), smoothing * delta_time))
-        
-        self.lerped_features["treble"] = (Utils.lerp(self.lerped_features.get("treble", 0.0), 
-                                                     float(audio_features.get("treble", 0.0)), smoothing * delta_time))
-        
+
+        self.lerped_features["amplitude"] = Utils.lerp(
+            self.lerped_features.get("amplitude", 0.0),
+            float(audio_features.get("amplitude", 0.0)),
+            smoothing * delta_time
+        )
+        self.lerped_features["bass"] = Utils.lerp(
+            self.lerped_features.get("bass", 0.0),
+            float(audio_features.get("bass", 0.0)),
+            smoothing * delta_time
+        )
+        self.lerped_features["mid"] = Utils.lerp(
+            self.lerped_features.get("mid", 0.0),
+            float(audio_features.get("mid", 0.0)),
+            smoothing * delta_time
+        )
+        self.lerped_features["treble"] = Utils.lerp(
+            self.lerped_features.get("treble", 0.0),
+            float(audio_features.get("treble", 0.0)),
+            smoothing * delta_time
+        )
+
         bass: float = self.lerped_features["bass"]
         mid: float = self.lerped_features["mid"]
         treble: float = self.lerped_features["treble"]
         amplitude: float = self.lerped_features["amplitude"]
 
         base_galaxy_colour: Vector3 = Vector3(0.05, 0.0, 0.1)
-
         bass_colour: Vector3 = Vector3(0.0, 1.0, 1.0) * bass
         bass_colour = Vector3.lerp(base_galaxy_colour, bass_colour, Vector3(bass))
         mid_colour: Vector3 = Vector3(0.5, 0.0, 1.0) * mid
         mid_colour = Vector3.lerp(base_galaxy_colour, mid_colour, Vector3(mid))
         treble_colour: Vector3 = Vector3(1.0, 0.0, 1.0) * treble
         treble_colour = Vector3.lerp(base_galaxy_colour, treble_colour, Vector3(treble))
-        
+
         angular_speed: float = self.galaxy.speed * delta_time
-    
+
         for i, particle in enumerate(self.galaxy_particles):
-            radius: float = (i / len(self.galaxy_particles)) * self.galaxy.radius
-            angle: float = math.atan2(particle.position.x, particle.position.z)
-            
+            radius: float = particle.radius
             radial_factor: float = radius / self.galaxy.radius
             fixed_particle: bool = i % 32 < int(radial_factor * 64)
-            
-            if not fixed_particle:
-                angle += angular_speed * (len(self.galaxy_particles) / (i + 1))
-            else:
-                angle += angular_speed
 
-            input_factor: float = 1.0 * int(self.input_mode == 1)
-            particle.position.x = math.sin(angle) * radius * ((amplitude * input_factor) + 1)
-            particle.position.z = math.cos(angle) * radius * ((amplitude * input_factor) + 1)
-            particle.position.y = (amplitude * (1.0 - input_factor)) * (radius/2.0) * math.sin(i)
+            if not fixed_particle:
+                particle.angle += angular_speed * (len(self.galaxy_particles) / (i + 1))
+            else:
+                particle.angle += angular_speed
+
+            input_factor: float = int(self.input_mode == 1)
+            
+            particle.position.x = math.sin(particle.angle) * radius * (1 + amplitude * input_factor)
+            particle.position.z = math.cos(particle.angle) * radius * (1 + amplitude * input_factor)
+            particle.position.y = amplitude * (1 - input_factor) * (radius / 2.0) * math.sin(i)
 
             previous_arm: bool = (i - 1 + self.band_offset) % self.galaxy.arms == 0
             current_arm: bool = (i + self.band_offset) % self.galaxy.arms == 0
             next_arm: bool = (i + 1 + self.band_offset) % self.galaxy.arms == 0
 
-            particle.colour = bass_colour * int(previous_arm) + mid_colour * int(current_arm) + treble_colour * int(next_arm)
+            particle.colour = (
+                bass_colour * int(previous_arm)
+                + mid_colour * int(current_arm)
+                + treble_colour * int(next_arm)
+            )
 
             # Center blend
-            distance: float = 1.0 / ((Vector3.dot(particle.position, particle.position) / self.galaxy.radius) + 0.001)
-            particle.colour = Vector3.lerp(particle.colour, Vector3(1.0, 1.0, 1.0), Vector3(distance))
-
+            distance: float = 1.0 / (
+                Vector3.dot(particle.position, particle.position) / self.galaxy.radius + 0.001
+            )
+            particle.colour = Vector3.lerp(
+                particle.colour,
+                Vector3(1.0, 1.0, 1.0),
+                Vector3(distance)
+            )
 
     def render_particles(
         self,
